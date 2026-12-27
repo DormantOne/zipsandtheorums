@@ -1,0 +1,1675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monte-Carlo High-Dimensional Factorial Formula Search</title>
+  <style>
+    :root {
+      --bg: #0b101b;
+      --panel: #121928;
+      --panel-2: #182235;
+      --border: #26344d;
+      --text: #e6edf7;
+      --muted: #8ea0bd;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --warn: #fbbf24;
+      --hot: #fb7185;
+      --purple: #a78bfa;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #131f36, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(12, 18, 30, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stat-pill {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      display: flex;
+      flex-direction: column;
+      min-width: 86px;
+    }
+
+    .stat-pill .label {
+      color: var(--muted);
+      font-size: 0.67rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-pill .val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 0.86rem;
+    }
+
+    .stat-pill .val.good { color: var(--accent-2); }
+    .stat-pill .val.warn { color: var(--warn); }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+      background: #1d2a42;
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    button.primary:hover {
+      filter: brightness(1.1);
+    }
+
+    button.running {
+      background: linear-gradient(135deg, #b45309, #d97706);
+      border-color: #fbbf24;
+      color: #fff;
+    }
+
+    button.small {
+      padding: 4px 9px;
+      font-size: 0.74rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 16px;
+      padding: 16px 20px 28px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1020px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .field label span.num {
+      font-family: ui-monospace, monospace;
+      color: var(--accent);
+    }
+
+    select, input[type="text"], input[type="number"] {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-size: 0.82rem;
+      outline: none;
+    }
+
+    select:focus, input[type="text"]:focus, input[type="number"]:focus {
+      border-color: var(--accent);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .checkbox-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .chk {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 5px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .chk input {
+      accent-color: var(--accent);
+      margin: 0;
+    }
+
+    .main-area {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 390px;
+      background: #080d16;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .canvas-wrap.small {
+      height: 230px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .formula-box {
+      background: #080d16;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+      line-height: 1.55;
+      color: #e2f1ff;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .term-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .term-chip {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 0.74rem;
+      font-family: ui-monospace, monospace;
+      color: #cbd5e1;
+    }
+
+    .term-chip strong {
+      color: var(--accent-2);
+    }
+
+    .diag-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 820px) {
+      .diag-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .error-msg {
+      color: var(--hot);
+      font-size: 0.74rem;
+      margin-top: 4px;
+      min-height: 1em;
+    }
+
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(11, 16, 27, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 9px;
+      font-size: 0.74rem;
+      font-family: ui-monospace, monospace;
+      color: var(--text);
+      display: none;
+      z-index: 5;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-group">
+      <h1>
+        <span>🎲</span>
+        Monte-Carlo High-Dimensional Factorial Formula Search
+      </h1>
+      <p>Parallel Tempering &amp; Rao-Blackwellized MCMC discovering factorial expressions to track generated curves</p>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-pill">
+        <span class="label">Dimensions</span>
+        <span class="val" id="statDims">33D</span>
+      </div>
+      <div class="stat-pill">
+        <span class="label">MC Evals</span>
+        <span class="val" id="statEvals">0</span>
+      </div>
+      <div class="stat-pill">
+        <span class="label">Best RMSE</span>
+        <span class="val good" id="statRmse">—</span>
+      </div>
+      <div class="stat-pill">
+        <span class="label">Fit R²</span>
+        <span class="val warn" id="statR2">—</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="btnToggle" class="primary">▶ Start Search</button>
+      <button id="btnStep">Step</button>
+      <button id="btnReset">Reset Chains</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="card">
+        <h2 class="card-title">1. Target Curve Generator</h2>
+
+        <div class="field">
+          <label>Preset Curve</label>
+          <select id="presetSelect">
+            <option value="dampedWave">Damped Harmonic: 2.4·sin(2.3x)·e^(-0.35x)</option>
+            <option value="besselSeries">Bessel-Factorial: 2·Σ (-1)ᵏ x²ᵏ / (k!)²</option>
+            <option value="gammaGrowth">Gamma-Factorial: 0.25·Γ(x+1) - 0.9·x + 0.6</option>
+            <option value="doublePeak">Double Gaussian Peaks</option>
+            <option value="chirp">Frequency Chirp: 1.8·sin(0.9x² + 0.5x)</option>
+            <option value="stepSigmoid">Smooth Step + Ripple</option>
+            <option value="custom">Custom f(x) Expression</option>
+          </select>
+        </div>
+
+        <div class="field" id="customExprWrap" style="display:none;">
+          <label>Custom f(x) <span class="num">gamma, fact, sin, cos, exp</span></label>
+          <input type="text" id="customExpr" value="1.5*sin(2*x) + 0.08*gamma(x+1) - 0.5" />
+          <div class="error-msg" id="customErr"></div>
+        </div>
+
+        <div class="row-2 field">
+          <div>
+            <label>x Min</label>
+            <input type="number" id="xMin" value="0" step="0.5" />
+          </div>
+          <div>
+            <label>x Max</label>
+            <input type="number" id="xMax" value="4.5" step="0.5" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Observation Noise σ <span class="num" id="noiseVal">0.00</span></label>
+          <input type="range" id="noiseSlider" min="0" max="0.4" step="0.01" value="0" />
+        </div>
+
+        <button id="btnRegenCurve" style="width:100%;">↻ Regenerate Curve</button>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">2. Factorial Formula Space</h2>
+
+        <div class="field">
+          <label>Formula Terms (K) <span class="num" id="termsVal">8 terms</span></label>
+          <input type="range" id="termsSlider" min="3" max="14" step="1" value="8" />
+        </div>
+
+        <div class="field">
+          <label>Max Factorial Order (k!) <span class="num" id="maxOrderVal">6</span></label>
+          <input type="range" id="maxOrderSlider" min="2" max="8" step="1" value="6" />
+        </div>
+
+        <div class="field">
+          <label>Allowed Factorial Primitives</label>
+          <div class="checkbox-grid" id="primitivesBox">
+            <label class="chk"><input type="checkbox" value="falling" checked /> Falling (u)ₖ/k!</label>
+            <label class="chk"><input type="checkbox" value="rising" checked /> Rising (u)̄ₖ/k!</label>
+            <label class="chk"><input type="checkbox" value="gamma" checked /> Gamma Γ(u+1)/k!</label>
+            <label class="chk"><input type="checkbox" value="taylor" checked /> Power uᵏ/k!</label>
+            <label class="chk"><input type="checkbox" value="sin" checked /> sin(u)/k!</label>
+            <label class="chk"><input type="checkbox" value="cos" checked /> cos(u)/k!</label>
+            <label class="chk"><input type="checkbox" value="exp" checked /> exp(u)/k!</label>
+            <label class="chk"><input type="checkbox" value="gauss" checked /> exp(-u²)/k!</label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">3. Monte-Carlo Engine</h2>
+
+        <div class="field">
+          <label>Search Algorithm</label>
+          <select id="algoSelect">
+            <option value="rbpt">Parallel Tempering + Rao-Blackwell MC</option>
+            <option value="purept">Pure Parallel Tempering MCMC</option>
+            <option value="anneal">Simulated Annealing + Cauchy Jumps</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Parallel Chains <span class="num" id="chainsVal">16</span></label>
+          <input type="range" id="chainsSlider" min="4" max="32" step="2" value="16" />
+        </div>
+
+        <div class="field">
+          <label>MC Trials / Frame <span class="num" id="budgetVal">300</span></label>
+          <input type="range" id="budgetSlider" min="40" max="900" step="20" value="300" />
+        </div>
+
+        <div class="field">
+          <label>Exploration Scale (Temp) <span class="num" id="tempVal">1.00</span></label>
+          <input type="range" id="tempSlider" min="0.1" max="3.0" step="0.05" value="1.0" />
+        </div>
+      </section>
+    </aside>
+
+    <section class="main-area">
+      <div class="card">
+        <div class="card-title">
+          <span>Curve Approximation &amp; Monte-Carlo Ensemble</span>
+          <div class="legend">
+            <span class="legend-item"><span class="dot" style="background:#38bdf8;"></span> Target Curve</span>
+            <span class="legend-item"><span class="dot" style="background:#34d399;"></span> Optimal Factorial Fit</span>
+            <span class="legend-item"><span class="dot" style="background:rgba(251,191,36,0.45);"></span> Active MC Chains</span>
+          </div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="curveCanvas"></canvas>
+          <div class="tooltip" id="curveTooltip"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Discovered Optimal Factorial Formula</span>
+          <div style="display:flex; gap:6px;">
+            <button class="small" id="btnCopyText">Copy Formula</button>
+            <button class="small" id="btnCopyLatex">Copy LaTeX</button>
+          </div>
+        </div>
+        <div class="formula-box" id="formulaDisplay">Press "Start Search" to begin Monte-Carlo discovery...</div>
+        <div class="term-chips" id="termChips"></div>
+      </div>
+
+      <div class="diag-grid">
+        <div class="card">
+          <div class="card-title">
+            <span>Convergence History (Log₁₀ RMSE)</span>
+            <span class="legend-item" style="font-size:0.72rem;">
+              <span class="dot" style="background:#34d399;"></span> Global Best
+              <span class="dot" style="background:#fb7185; margin-left:8px;"></span> Hot Chain
+            </span>
+          </div>
+          <div class="canvas-wrap small">
+            <canvas id="lossCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>High-D Search Space (2D JL Projection)</span>
+            <span class="legend-item" style="font-size:0.72rem;">
+              <span class="dot" style="background:#38bdf8;"></span> Cold
+              <span class="dot" style="background:#fb7185; margin-left:6px;"></span> Hot
+              <span class="dot" style="background:#fbbf24; margin-left:6px;"></span> Optimum
+            </span>
+          </div>
+          <div class="canvas-wrap small">
+            <canvas id="spaceCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================
+    // 1. Mathematical Primitives (Gamma, Factorials, Helpers)
+    // =========================================================
+    const FACTORIALS = [1, 1, 2, 6, 24, 120, 720, 5040, 40320, 362880];
+
+    function clamp(v, lo, hi) {
+      return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    // Lanczos approximation for Gamma(z)
+    const LANCZOS_G = 7;
+    const LANCZOS_P = [
+      0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+      771.32342877765313, -176.61502916214059, 12.507343278686905,
+      -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7
+    ];
+
+    function gamma(z) {
+      if (!Number.isFinite(z)) return NaN;
+      if (z < 0.5) {
+        const s = Math.sin(Math.PI * z);
+        if (Math.abs(s) < 1e-12) return 1e6;
+        return Math.PI / (s * gamma(1 - z));
+      }
+      z -= 1;
+      let x = LANCZOS_P[0];
+      for (let i = 1; i < LANCZOS_P.length; i++) {
+        x += LANCZOS_P[i] / (z + i);
+      }
+      const t = z + LANCZOS_G + 0.5;
+      return Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+    }
+
+    function fact(u) {
+      return gamma(u + 1);
+    }
+
+    // Normalized factorial basis primitives (divided by k! for numerical stability & factorial series form)
+    function evalBasis(type, u, k) {
+      const kf = FACTORIALS[k];
+      switch (type) {
+        case 'falling': {
+          // u(u-1)...(u-k+1) / k!
+          let prod = 1;
+          for (let j = 0; j < k; j++) prod *= (u - j) / (j + 1);
+          return prod;
+        }
+        case 'rising': {
+          // u(u+1)...(u+k-1) / k!
+          let prod = 1;
+          for (let j = 0; j < k; j++) prod *= (u + j) / (j + 1);
+          return prod;
+        }
+        case 'gamma': {
+          // Gamma(clamp(u, -0.65, 6.2) + 1) / k!
+          const safeU = clamp(u, -0.65, 6.2);
+          return gamma(safeU + 1) / kf;
+        }
+        case 'taylor': {
+          // u^k / k!
+          return Math.pow(clamp(u, -6, 6), k) / kf;
+        }
+        case 'sin':
+          return Math.sin(u) / kf;
+        case 'cos':
+          return Math.cos(u) / kf;
+        case 'exp':
+          return Math.exp(clamp(u, -8, 6)) / kf;
+        case 'gauss':
+          return Math.exp(-clamp(u * u, 0, 40)) / kf;
+        default:
+          return 0;
+      }
+    }
+
+    // Gaussian & Cauchy random generators
+    let spareGauss = null;
+    function randn() {
+      if (spareGauss !== null) {
+        const v = spareGauss;
+        spareGauss = null;
+        return v;
+      }
+      let u = 0, v = 0, s = 0;
+      while (s === 0 || s >= 1) {
+        u = Math.random() * 2 - 1;
+        v = Math.random() * 2 - 1;
+        s = u * u + v * v;
+      }
+      const m = Math.sqrt(-2 * Math.log(s) / s);
+      spareGauss = v * m;
+      return u * m;
+    }
+
+    function randCauchy() {
+      return Math.tan(Math.PI * (Math.random() - 0.5));
+    }
+
+    // Small Ridge Linear Least Squares Solver: (X^T X + lambda I) w = X^T y
+    function solveRidge(features, yTarget, numTerms, lambda = 1e-4) {
+      const N = yTarget.length;
+      const M = numTerms + 1; // +1 for intercept c0
+      const A = Array.from({ length: M }, () => new Float64Array(M));
+      const b = new Float64Array(M);
+
+      for (let i = 0; i < N; i++) {
+        const yi = yTarget[i];
+        // row vector: [1, f_0(i), ..., f_{K-1}(i)]
+        b[0] += yi;
+        A[0][0] += 1;
+        for (let j = 0; j < numTerms; j++) {
+          const fj = features[j][i];
+          if (!Number.isFinite(fj)) return null;
+          b[j + 1] += fj * yi;
+          A[0][j + 1] += fj;
+          A[j + 1][0] += fj;
+          for (let l = j; l < numTerms; l++) {
+            A[j + 1][l + 1] += fj * features[l][i];
+          }
+        }
+      }
+
+      for (let j = 0; j < M; j++) {
+        A[j][j] += (j === 0 ? 1e-7 : lambda);
+        for (let l = 0; l < j; l++) {
+          A[j][l] = A[l][j];
+        }
+      }
+
+      // Gaussian elimination with partial pivoting
+      for (let col = 0; col < M; col++) {
+        let pivot = col;
+        let maxAbs = Math.abs(A[col][col]);
+        for (let r = col + 1; r < M; r++) {
+          const v = Math.abs(A[r][col]);
+          if (v > maxAbs) {
+            maxAbs = v;
+            pivot = r;
+          }
+        }
+        if (maxAbs < 1e-12) return null;
+        if (pivot !== col) {
+          [A[col], A[pivot]] = [A[pivot], A[col]];
+          const tb = b[col]; b[col] = b[pivot]; b[pivot] = tb;
+        }
+        const diag = A[col][col];
+        for (let r = col + 1; r < M; r++) {
+          const factor = A[r][col] / diag;
+          if (factor === 0) continue;
+          for (let c = col; c < M; c++) {
+            A[r][c] -= factor * A[col][c];
+          }
+          b[r] -= factor * b[col];
+        }
+      }
+
+      const w = new Float64Array(M);
+      for (let r = M - 1; r >= 0; r--) {
+        let sum = b[r];
+        for (let c = r + 1; c < M; c++) sum -= A[r][c] * w[c];
+        w[r] = sum / A[r][r];
+        if (!Number.isFinite(w[r]) || Math.abs(w[r]) > 1e4) return null;
+      }
+      return w;
+    }
+
+    // =========================================================
+    // 2. Application State & Target Curve Generation
+    // =========================================================
+    const state = {
+      running: false,
+      xGrid: [],
+      yClean: [],
+      yTarget: [],
+      yMean: 0,
+      yVar: 1,
+      nPts: 64,
+      xMin: 0,
+      xMax: 4.5,
+      noise: 0,
+      numTerms: 8,
+      maxOrder: 6,
+      allowedTypes: ['falling', 'rising', 'gamma', 'taylor', 'sin', 'cos', 'exp', 'gauss'],
+      algo: 'rbpt',
+      numChains: 16,
+      budgetPerFrame: 300,
+      tempScale: 1.0,
+      chains: [],
+      bestState: null,
+      evalCount: 0,
+      lossHistory: [],
+      bestTrajectory: [],
+      projP1: [],
+      projP2: [],
+      rafId: null,
+      hoverX: null
+    };
+
+    function getPresetFn(name) {
+      switch (name) {
+        case 'dampedWave':
+          return x => 2.4 * Math.sin(2.3 * x) * Math.exp(-0.35 * x);
+        case 'besselSeries':
+          return x => {
+            let s = 0;
+            for (let k = 0; k <= 6; k++) {
+              const kf = FACTORIALS[k];
+              s += Math.pow(-1, k) * Math.pow(x, 2 * k) / (kf * kf);
+            }
+            return 2.0 * s;
+          };
+        case 'gammaGrowth':
+          return x => 0.25 * gamma(clamp(x, -0.6, 6) + 1) - 0.9 * x + 0.6;
+        case 'doublePeak':
+          return x => 2.2 * Math.exp(-3.2 * (x - 1.3) ** 2) - 1.6 * Math.exp(-4.0 * (x - 3.1) ** 2) + 0.3;
+        case 'chirp':
+          return x => 1.8 * Math.sin(0.9 * x * x + 0.5 * x);
+        case 'stepSigmoid':
+          return x => 2.2 / (1 + Math.exp(-4 * (x - 2.1))) - 1.0 + 0.25 * Math.sin(6 * x);
+        case 'custom': {
+          const expr = document.getElementById('customExpr').value;
+          const errEl = document.getElementById('customErr');
+          try {
+            const fn = new Function(
+              'x', 'gamma', 'fact',
+              `with(Math){ return (${expr}); }`
+            );
+            const test = fn(1.0, gamma, fact);
+            if (!Number.isFinite(test)) throw new Error('Expression did not return a finite number');
+            errEl.textContent = '';
+            return x => fn(x, gamma, fact);
+          } catch (e) {
+            errEl.textContent = e.message;
+            return x => Math.sin(x);
+          }
+        }
+        default:
+          return x => Math.sin(x);
+      }
+    }
+
+    function generateTargetCurve() {
+      const preset = document.getElementById('presetSelect').value;
+      const xMin = parseFloat(document.getElementById('xMin').value);
+      const xMax = parseFloat(document.getElementById('xMax').value);
+      state.xMin = Number.isFinite(xMin) ? xMin : 0;
+      state.xMax = Number.isFinite(xMax) && xMax > state.xMin ? xMax : state.xMin + 4;
+      state.noise = parseFloat(document.getElementById('noiseSlider').value);
+
+      const fn = getPresetFn(preset);
+      const N = state.nPts;
+      state.xGrid = new Float64Array(N);
+      state.yClean = new Float64Array(N);
+      state.yTarget = new Float64Array(N);
+
+      let sum = 0;
+      for (let i = 0; i < N; i++) {
+        const x = state.xMin + (i / (N - 1)) * (state.xMax - state.xMin);
+        state.xGrid[i] = x;
+        let y = fn(x);
+        if (!Number.isFinite(y)) y = 0;
+        y = clamp(y, -100, 100);
+        state.yClean[i] = y;
+        const noisy = y + state.noise * randn();
+        state.yTarget[i] = noisy;
+        sum += noisy;
+      }
+      state.yMean = sum / N;
+      let vSum = 0;
+      for (let i = 0; i < N; i++) {
+        const d = state.yTarget[i] - state.yMean;
+        vSum += d * d;
+      }
+      state.yVar = Math.max(1e-8, vSum / N);
+    }
+
+    // =========================================================
+    // 3. Candidate Factorial Formula Representation & Search
+    // =========================================================
+    // Each candidate has:
+    //   c0: intercept
+    //   terms: Array of K { type, k, w, a, b }
+    // Total dimensions D = 1 + K * 4 (c0 + w, a, b, and discrete structure/order)
+    function randomTerm() {
+      const types = state.allowedTypes.length ? state.allowedTypes : ['falling'];
+      const type = types[Math.floor(Math.random() * types.length)];
+      const k = 1 + Math.floor(Math.random() * state.maxOrder);
+      const xSpan = Math.max(0.5, state.xMax - state.xMin);
+      const xMid = 0.5 * (state.xMin + state.xMax);
+      return {
+        type,
+        k,
+        w: randn() * 0.8,
+        a: randn() * (2.5 / xSpan),
+        b: -xMid * 0.3 + randn() * 1.2
+      };
+    }
+
+    function createCandidate() {
+      const terms = [];
+      for (let i = 0; i < state.numTerms; i++) {
+        terms.push(randomTerm());
+      }
+      return {
+        c0: state.yMean + randn() * 0.3,
+        terms,
+        rmse: Infinity,
+        loss: Infinity,
+        preds: new Float64Array(state.nPts)
+      };
+    }
+
+    function cloneCandidate(cand) {
+      return {
+        c0: cand.c0,
+        terms: cand.terms.map(t => ({ ...t })),
+        rmse: cand.rmse,
+        loss: cand.loss,
+        preds: new Float64Array(cand.preds)
+      };
+    }
+
+    function evaluateCandidate(cand, useRaoBlackwell = false) {
+      state.evalCount++;
+      const K = cand.terms.length;
+      const N = state.nPts;
+      const features = Array.from({ length: K }, () => new Float64Array(N));
+
+      for (let j = 0; j < K; j++) {
+        const t = cand.terms[j];
+        for (let i = 0; i < N; i++) {
+          const u = t.a * state.xGrid[i] + t.b;
+          const val = evalBasis(t.type, u, t.k);
+          if (!Number.isFinite(val) || Math.abs(val) > 1e5) {
+            cand.rmse = 1e9;
+            cand.loss = 1e9;
+            return;
+          }
+          features[j][i] = val;
+        }
+      }
+
+      if (useRaoBlackwell) {
+        const w = solveRidge(features, state.yTarget, K, 1e-3);
+        if (w) {
+          cand.c0 = w[0];
+          for (let j = 0; j < K; j++) cand.terms[j].w = w[j + 1];
+        }
+      }
+
+      let sqErr = 0;
+      let reg = 0;
+      for (let i = 0; i < N; i++) {
+        let pred = cand.c0;
+        for (let j = 0; j < K; j++) {
+          pred += cand.terms[j].w * features[j][i];
+        }
+        if (!Number.isFinite(pred)) {
+          cand.rmse = 1e9;
+          cand.loss = 1e9;
+          return;
+        }
+        cand.preds[i] = pred;
+        const diff = pred - state.yTarget[i];
+        sqErr += diff * diff;
+      }
+
+      // Mild L2 parameter penalty to prevent wild canceling coefficients
+      for (let j = 0; j < K; j++) {
+        const t = cand.terms[j];
+        reg += 1e-5 * (t.w * t.w + t.a * t.a + t.b * t.b);
+      }
+
+      cand.rmse = Math.sqrt(sqErr / N);
+      cand.loss = (sqErr / N) + reg;
+    }
+
+    function proposeMutation(src, tempNorm, pureMC) {
+      const cand = cloneCandidate(src);
+      const K = cand.terms.length;
+      const types = state.allowedTypes.length ? state.allowedTypes : ['falling'];
+
+      // Choose mutation scope: single term, subset of dimensions, or global Cauchy jump
+      const r = Math.random();
+      const stepScale = (0.04 + 0.45 * tempNorm) * state.tempScale;
+
+      if (r < 0.22) {
+        // Structural discrete mutation on 1 or 2 terms (type / factorial order k)
+        const count = Math.random() < 0.3 ? 2 : 1;
+        for (let c = 0; c < count; c++) {
+          const idx = Math.floor(Math.random() * K);
+          const t = cand.terms[idx];
+          if (Math.random() < 0.55) {
+            t.type = types[Math.floor(Math.random() * types.length)];
+          }
+          if (Math.random() < 0.65) {
+            t.k = 1 + Math.floor(Math.random() * state.maxOrder);
+          }
+          if (Math.random() < 0.35) {
+            t.a += randn() * stepScale * 1.5;
+            t.b += randn() * stepScale * 1.5;
+          }
+        }
+      } else if (r < 0.85) {
+        // High-dimensional continuous perturbation across random subset of dimensions
+        const pActive = Math.max(0.2, 0.7 * tempNorm);
+        if (pureMC && Math.random() < pActive) {
+          cand.c0 += randn() * stepScale * 0.8;
+        }
+        for (let j = 0; j < K; j++) {
+          const t = cand.terms[j];
+          if (pureMC && Math.random() < pActive) {
+            t.w += randn() * stepScale * 1.1;
+          }
+          if (Math.random() < pActive) {
+            t.a = clamp(t.a + randn() * stepScale * 0.9, -12, 12);
+          }
+          if (Math.random() < pActive) {
+            t.b = clamp(t.b + randn() * stepScale * 1.1, -12, 12);
+          }
+        }
+      } else {
+        // Heavy-tailed Cauchy jump on 1 term to escape local basins
+        const idx = Math.floor(Math.random() * K);
+        const t = cand.terms[idx];
+        t.a = clamp(t.a + clamp(randCauchy() * 0.4 * tempNorm, -4, 4), -12, 12);
+        t.b = clamp(t.b + clamp(randCauchy() * 0.5 * tempNorm, -4, 4), -12, 12);
+        if (pureMC) t.w += clamp(randCauchy() * 0.5 * tempNorm, -5, 5);
+        if (Math.random() < 0.4) t.type = types[Math.floor(Math.random() * types.length)];
+        if (Math.random() < 0.4) t.k = 1 + Math.floor(Math.random() * state.maxOrder);
+      }
+      return cand;
+    }
+
+    // 2D Johnson-Lindenstrauss random projection for High-D parameter vector
+    function initProjection() {
+      const D = 1 + state.numTerms * 4;
+      state.projP1 = new Float64Array(D);
+      state.projP2 = new Float64Array(D);
+      let n1 = 0, n2 = 0;
+      for (let i = 0; i < D; i++) {
+        state.projP1[i] = randn();
+        state.projP2[i] = randn();
+        n1 += state.projP1[i] ** 2;
+        n2 += state.projP2[i] ** 2;
+      }
+      n1 = Math.sqrt(n1) || 1;
+      n2 = Math.sqrt(n2) || 1;
+      for (let i = 0; i < D; i++) {
+        state.projP1[i] /= n1;
+        state.projP2[i] /= n2;
+      }
+    }
+
+    function projectCandidate(cand) {
+      let x = cand.c0 * state.projP1[0];
+      let y = cand.c0 * state.projP2[0];
+      let idx = 1;
+      for (let j = 0; j < cand.terms.length; j++) {
+        const t = cand.terms[j];
+        const v0 = t.w * 0.5;
+        const v1 = t.a;
+        const v2 = t.b;
+        const v3 = t.k * 0.3;
+        x += v0 * state.projP1[idx] + v1 * state.projP1[idx + 1] + v2 * state.projP1[idx + 2] + v3 * state.projP1[idx + 3];
+        y += v0 * state.projP2[idx] + v1 * state.projP2[idx + 1] + v2 * state.projP2[idx + 2] + v3 * state.projP2[idx + 3];
+        idx += 4;
+      }
+      return [x, y];
+    }
+
+    function initChains() {
+      state.evalCount = 0;
+      state.lossHistory = [];
+      state.bestTrajectory = [];
+      state.chains = [];
+      state.bestState = null;
+
+      initProjection();
+      const useRB = state.algo === 'rbpt';
+
+      for (let c = 0; c < state.numChains; c++) {
+        const cand = createCandidate();
+        evaluateCandidate(cand, useRB);
+        state.chains.push(cand);
+        if (!state.bestState || cand.loss < state.bestState.loss) {
+          state.bestState = cloneCandidate(cand);
+        }
+      }
+      if (state.bestState) {
+        state.bestTrajectory.push(projectCandidate(state.bestState));
+      }
+      updateDimsBadge();
+      updateUI();
+    }
+
+    function runMonteCarloStep(trials) {
+      const C = state.chains.length;
+      if (C === 0) return;
+
+      const useRB = state.algo === 'rbpt';
+      const pureMC = !useRB;
+      const isAnneal = state.algo === 'anneal';
+
+      // Geometric temperature ladder from cold to hot
+      const tMin = 0.0005 * state.tempScale;
+      const tMax = 0.25 * state.tempScale;
+      const annealDecay = isAnneal ? Math.max(0.05, Math.exp(-state.evalCount / 25000)) : 1.0;
+
+      for (let it = 0; it < trials; it++) {
+        const c = it % C;
+        const frac = C > 1 ? c / (C - 1) : 0;
+        const temp = (tMin * Math.pow(tMax / tMin, frac)) * annealDecay;
+        const tempNorm = 0.1 + 0.9 * frac;
+
+        const current = state.chains[c];
+        const proposal = proposeMutation(current, tempNorm * annealDecay, pureMC);
+        evaluateCandidate(proposal, useRB);
+
+        const dE = proposal.loss - current.loss;
+        if (dE <= 0 || Math.random() < Math.exp(-dE / Math.max(1e-7, temp))) {
+          state.chains[c] = proposal;
+          if (proposal.loss < state.bestState.loss) {
+            state.bestState = cloneCandidate(proposal);
+            const pt = projectCandidate(state.bestState);
+            state.bestTrajectory.push(pt);
+            if (state.bestTrajectory.length > 140) state.bestTrajectory.shift();
+          }
+        }
+
+        // Parallel Tempering Replica Exchange between adjacent chains
+        if (!isAnneal && C > 1 && it % C === C - 1) {
+          for (let k = 0; k < C - 1; k++) {
+            if (Math.random() < 0.25) {
+              const f1 = k / (C - 1);
+              const f2 = (k + 1) / (C - 1);
+              const T1 = tMin * Math.pow(tMax / tMin, f1);
+              const T2 = tMin * Math.pow(tMax / tMin, f2);
+              const E1 = state.chains[k].loss;
+              const E2 = state.chains[k + 1].loss;
+              const logAcc = (1 / T1 - 1 / T2) * (E1 - E2);
+              if (logAcc >= 0 || Math.random() < Math.exp(logAcc)) {
+                const tmp = state.chains[k];
+                state.chains[k] = state.chains[k + 1];
+                state.chains[k + 1] = tmp;
+              }
+            }
+          }
+          // Occasional elite injection into hottest chain to explore around optimum
+          if (Math.random() < 0.04) {
+            state.chains[C - 1] = proposeMutation(state.bestState, 0.85, pureMC);
+            evaluateCandidate(state.chains[C - 1], useRB);
+          }
+        }
+      }
+
+      const hotLoss = state.chains[C - 1].rmse;
+      state.lossHistory.push({
+        evals: state.evalCount,
+        best: Math.max(1e-6, state.bestState.rmse),
+        hot: Math.max(1e-6, hotLoss)
+      });
+      if (state.lossHistory.length > 350) {
+        // Downsample history gently
+        state.lossHistory = state.lossHistory.filter((_, idx) => idx % 2 === 0 || idx > state.lossHistory.length - 40);
+      }
+    }
+
+    // =========================================================
+    // 4. Formula Formatting (Readable Math & LaTeX)
+    // =========================================================
+    const SUBSCRIPTS = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+    const SUPERSCRIPTS = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+
+    function fmtNum(v, showSign = false) {
+      const s = Math.abs(v) < 0.001 ? v.toExponential(2) : v.toFixed(3);
+      if (showSign) return (v >= 0 ? '+ ' : '− ') + s.replace('-', '');
+      return v < 0 ? '−' + s.replace('-', '') : s;
+    }
+
+    function fmtLinear(a, b) {
+      const aStr = `${a.toFixed(2)}x`;
+      if (Math.abs(b) < 0.005) return aStr;
+      return `${aStr} ${b >= 0 ? '+' : '−'} ${Math.abs(b).toFixed(2)}`;
+    }
+
+    function formatTermText(t) {
+      const u = fmtLinear(t.a, t.b);
+      const k = t.k;
+      const sub = SUBSCRIPTS[k] || `_${k}`;
+      const sup = SUPERSCRIPTS[k] || `^${k}`;
+      switch (t.type) {
+        case 'falling': return `(${u})${sub} / ${k}!`;
+        case 'rising':  return `(${u})⁽${sup}⁾ / ${k}!`;
+        case 'gamma':   return `Γ(${u} + 1) / ${k}!`;
+        case 'taylor':  return `(${u})${sup} / ${k}!`;
+        case 'sin':     return `sin(${u}) / ${k}!`;
+        case 'cos':     return `cos(${u}) / ${k}!`;
+        case 'exp':     return `exp(${u}) / ${k}!`;
+        case 'gauss':   return `exp(−(${u})²) / ${k}!`;
+        default:        return '';
+      }
+    }
+
+    function formatTermLatex(t) {
+      const u = `${t.a.toFixed(2)}x ${t.b >= 0 ? '+' : '-'} ${Math.abs(t.b).toFixed(2)}`;
+      const k = t.k;
+      switch (t.type) {
+        case 'falling': return `\\frac{(${u})_{${k}}}{${k}!}`;
+        case 'rising':  return `\\frac{(${u})^{(${k})}}{${k}!}`;
+        case 'gamma':   return `\\frac{\\Gamma(${u} + 1)}{${k}!}`;
+        case 'taylor':  return `\\frac{(${u})^{${k}}}{${k}!}`;
+        case 'sin':     return `\\frac{\\sin(${u})}{${k}!}`;
+        case 'cos':     return `\\frac{\\cos(${u})}{${k}!}`;
+        case 'exp':     return `\\frac{e^{${u}}}{${k}!}`;
+        case 'gauss':   return `\\frac{e^{-(${u})^2}}{${k}!}`;
+        default:        return '';
+      }
+    }
+
+    function buildFormulaStrings(cand) {
+      if (!cand) return { text: '—', latex: '', chips: [] };
+      const sorted = [...cand.terms]
+        .filter(t => Math.abs(t.w) > 1e-4)
+        .sort((a, b) => Math.abs(b.w) - Math.abs(a.w));
+
+      let text = `f(x) ≈ ${fmtNum(cand.c0)}`;
+      let latex = `f(x) \\approx ${cand.c0.toFixed(3)}`;
+      const chips = [`c₀ = ${cand.c0.toFixed(3)}`];
+
+      for (const t of sorted) {
+        const expr = formatTermText(t);
+        const lexpr = formatTermLatex(t);
+        text += `\n     ${fmtNum(t.w, true)} · ${expr}`;
+        latex += ` ${t.w >= 0 ? '+' : '-'} ${Math.abs(t.w).toFixed(3)}\\,${lexpr}`;
+        chips.push(`<strong>${t.w >= 0 ? '+' : '−'}${Math.abs(t.w).toFixed(2)}</strong> · ${expr}`);
+      }
+      return { text, latex, chips };
+    }
+
+    // =========================================================
+    // 5. High-DPI Canvas Rendering
+    // =========================================================
+    function prepCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(10, Math.floor(rect.width * dpr));
+      const h = Math.max(10, Math.floor(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, W: rect.width, H: rect.height };
+    }
+
+    function drawCurvePlot() {
+      const canvas = document.getElementById('curveCanvas');
+      const { ctx, W, H } = prepCanvas(canvas);
+      ctx.clearRect(0, 0, W, H);
+
+      const pad = { l: 48, r: 18, t: 18, b: 30 };
+      const pw = W - pad.l - pad.r;
+      const ph = H - pad.t - pad.b;
+
+      // Determine y range from target + best fit
+      let yMin = Infinity, yMax = -Infinity;
+      for (let i = 0; i < state.nPts; i++) {
+        yMin = Math.min(yMin, state.yTarget[i], state.yClean[i]);
+        yMax = Math.max(yMax, state.yTarget[i], state.yClean[i]);
+      }
+      if (state.bestState) {
+        for (let i = 0; i < state.nPts; i++) {
+          const p = state.bestState.preds[i];
+          if (Number.isFinite(p)) {
+            yMin = Math.min(yMin, p);
+            yMax = Math.max(yMax, p);
+          }
+        }
+      }
+      const ySpan = Math.max(0.5, yMax - yMin);
+      yMin -= ySpan * 0.14;
+      yMax += ySpan * 0.14;
+
+      const toX = x => pad.l + ((x - state.xMin) / (state.xMax - state.xMin)) * pw;
+      const toY = y => pad.t + (1 - (y - yMin) / (yMax - yMin)) * ph;
+
+      // Grid & Axes
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.font = '11px ui-monospace, monospace';
+      ctx.fillStyle = '#64748b';
+
+      for (let i = 0; i <= 5; i++) {
+        const yy = pad.t + (i / 5) * ph;
+        const yv = yMax - (i / 5) * (yMax - yMin);
+        ctx.beginPath();
+        ctx.moveTo(pad.l, yy);
+        ctx.lineTo(W - pad.r, yy);
+        ctx.stroke();
+        ctx.fillText(yv.toFixed(2), 6, yy + 4);
+      }
+
+      for (let i = 0; i <= 6; i++) {
+        const xx = pad.l + (i / 6) * pw;
+        const xv = state.xMin + (i / 6) * (state.xMax - state.xMin);
+        ctx.beginPath();
+        ctx.moveTo(xx, pad.t);
+        ctx.lineTo(xx, H - pad.b);
+        ctx.stroke();
+        ctx.fillText(xv.toFixed(2), xx - 12, H - 10);
+      }
+
+      // Zero line
+      if (yMin < 0 && yMax > 0) {
+        const y0 = toY(0);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(pad.l, y0);
+        ctx.lineTo(W - pad.r, y0);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Ghost curves from active Monte-Carlo chains
+      for (let c = 0; c < state.chains.length; c++) {
+        const ch = state.chains[c];
+        if (!ch || !Number.isFinite(ch.rmse) || ch.rmse > ySpan * 4) continue;
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.14)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        for (let i = 0; i < state.nPts; i++) {
+          const px = toX(state.xGrid[i]);
+          const py = clamp(toY(ch.preds[i]), pad.t - 20, H - pad.b + 20);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+
+      // Target curve
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let i = 0; i < state.nPts; i++) {
+        const px = toX(state.xGrid[i]);
+        const py = toY(state.yTarget[i]);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // Target sample points if noisy
+      if (state.noise > 0) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+        for (let i = 0; i < state.nPts; i++) {
+          ctx.beginPath();
+          ctx.arc(toX(state.xGrid[i]), toY(state.yTarget[i]), 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Optimal Factorial Fit curve
+      if (state.bestState) {
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2.6;
+        ctx.shadowColor = 'rgba(52, 211, 153, 0.45)';
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        for (let i = 0; i < state.nPts; i++) {
+          const px = toX(state.xGrid[i]);
+          const py = clamp(toY(state.bestState.preds[i]), pad.t - 30, H - pad.b + 30);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+
+      // Hover crosshair
+      if (state.hoverX !== null && state.hoverX >= pad.l && state.hoverX <= W - pad.r) {
+        const frac = (state.hoverX - pad.l) / pw;
+        const idx = clamp(Math.round(frac * (state.nPts - 1)), 0, state.nPts - 1);
+        const px = toX(state.xGrid[idx]);
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px, pad.t);
+        ctx.lineTo(px, H - pad.b);
+        ctx.stroke();
+
+        const yt = state.yTarget[idx];
+        const yp = state.bestState ? state.bestState.preds[idx] : NaN;
+        const tip = document.getElementById('curveTooltip');
+        tip.style.display = 'block';
+        tip.style.left = `${Math.min(W - 180, px + 10)}px`;
+        tip.style.top = `14px`;
+        tip.innerHTML = `x: ${state.xGrid[idx].toFixed(3)}<br>Target: ${yt.toFixed(4)}<br>Fit: ${Number.isFinite(yp) ? yp.toFixed(4) : '—'}`;
+      }
+    }
+
+    function drawLossPlot() {
+      const canvas = document.getElementById('lossCanvas');
+      const { ctx, W, H } = prepCanvas(canvas);
+      ctx.clearRect(0, 0, W, H);
+
+      const pad = { l: 46, r: 14, t: 14, b: 24 };
+      const pw = W - pad.l - pad.r;
+      const ph = H - pad.t - pad.b;
+
+      const hist = state.lossHistory;
+      if (hist.length < 2) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '12px sans-serif';
+        ctx.fillText('Waiting for Monte-Carlo samples...', pad.l + 10, H / 2);
+        return;
+      }
+
+      let minL = Infinity, maxL = -Infinity;
+      for (const h of hist) {
+        minL = Math.min(minL, Math.log10(h.best), Math.log10(h.hot));
+        maxL = Math.max(maxL, Math.log10(h.best), Math.log10(h.hot));
+      }
+      if (maxL - minL < 0.5) {
+        minL -= 0.25;
+        maxL += 0.25;
+      }
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.font = '10px ui-monospace, monospace';
+      ctx.fillStyle = '#64748b';
+      for (let i = 0; i <= 4; i++) {
+        const y = pad.t + (i / 4) * ph;
+        const lv = maxL - (i / 4) * (maxL - minL);
+        ctx.beginPath();
+        ctx.moveTo(pad.l, y);
+        ctx.lineTo(W - pad.r, y);
+        ctx.stroke();
+        ctx.fillText(lv.toFixed(1), 6, y + 3);
+      }
+
+      const mapX = i => pad.l + (i / (hist.length - 1)) * pw;
+      const mapY = logv => pad.t + (1 - (logv - minL) / (maxL - minL)) * ph;
+
+      // Hot chain loss
+      ctx.strokeStyle = 'rgba(251, 113, 133, 0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (let i = 0; i < hist.length; i++) {
+        const x = mapX(i);
+        const y = mapY(Math.log10(hist[i].hot));
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Best loss
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i < hist.length; i++) {
+        const x = mapX(i);
+        const y = mapY(Math.log10(hist[i].best));
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    function drawSpacePlot() {
+      const canvas = document.getElementById('spaceCanvas');
+      const { ctx, W, H } = prepCanvas(canvas);
+      ctx.clearRect(0, 0, W, H);
+
+      const pts = state.chains.map((c, idx) => ({
+        p: projectCandidate(c),
+        frac: state.chains.length > 1 ? idx / (state.chains.length - 1) : 0
+      }));
+      const traj = state.bestTrajectory;
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const item of pts) {
+        minX = Math.min(minX, item.p[0]); maxX = Math.max(maxX, item.p[0]);
+        minY = Math.min(minY, item.p[1]); maxY = Math.max(maxY, item.p[1]);
+      }
+      for (const t of traj) {
+        minX = Math.min(minX, t[0]); maxX = Math.max(maxX, t[0]);
+        minY = Math.min(minY, t[1]); maxY = Math.max(maxY, t[1]);
+      }
+
+      const sx = Math.max(1, maxX - minX);
+      const sy = Math.max(1, maxY - minY);
+      minX -= sx * 0.15; maxX += sx * 0.15;
+      minY -= sy * 0.15; maxY += sy * 0.15;
+
+      const pad = 16;
+      const toX = x => pad + ((x - minX) / (maxX - minX)) * (W - 2 * pad);
+      const toY = y => pad + (1 - (y - minY) / (maxY - minY)) * (H - 2 * pad);
+
+      // Subtle crosshair
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+      ctx.beginPath();
+      ctx.moveTo(W / 2, pad); ctx.lineTo(W / 2, H - pad);
+      ctx.moveTo(pad, H / 2); ctx.lineTo(W - pad, H / 2);
+      ctx.stroke();
+
+      // Trajectory of global optimum
+      if (traj.length > 1) {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let i = 0; i < traj.length; i++) {
+          const x = toX(traj[i][0]), y = toY(traj[i][1]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      // Parallel chains colored cold -> hot
+      for (const item of pts) {
+        const x = toX(item.p[0]);
+        const y = toY(item.p[1]);
+        const r = Math.round(56 + item.frac * (251 - 56));
+        const g = Math.round(189 + item.frac * (113 - 189));
+        const b = Math.round(248 + item.frac * (133 - 248));
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.85)`;
+        ctx.beginPath();
+        ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Global best star
+      if (traj.length > 0) {
+        const last = traj[traj.length - 1];
+        const bx = toX(last[0]), by = toY(last[1]);
+        ctx.fillStyle = '#fbbf24';
+        ctx.strokeStyle = '#0b101b';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(bx, by, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // =========================================================
+    // 6. UI Updates & Loop
+    // =========================================================
+    function updateDimsBadge() {
+      const dims = 1 + state.numTerms * 4;
+      document.getElementById('statDims').textContent = `${dims}D`;
+    }
+
+    let lastFormulaUpdate = 0;
+    function updateUI(forceFormula = false) {
+      document.getElementById('statEvals').textContent = state.evalCount.toLocaleString();
+      if (state.bestState) {
+        const rmse = state.bestState.rmse;
+        document.getElementById('statRmse').textContent = rmse < 0.001 ? rmse.toExponential(2) : rmse.toFixed(4);
+        const r2 = 1 - (rmse * rmse) / state.yVar;
+        document.getElementById('statR2').textContent = (r2 * 100).toFixed(2) + '%';
+      }
+
+      const now = performance.now();
+      if (forceFormula || now - lastFormulaUpdate > 200) {
+        lastFormulaUpdate = now;
+        const { text, chips } = buildFormulaStrings(state.bestState);
+        document.getElementById('formulaDisplay').textContent = text;
+        document.getElementById('termChips').innerHTML = chips
+          .map(c => `<span class="term-chip">${c}</span>`)
+          .join('');
+      }
+
+      drawCurvePlot();
+      drawLossPlot();
+      drawSpacePlot();
+    }
+
+    function loop() {
+      if (!state.running) return;
+      runMonteCarloStep(state.budgetPerFrame);
+      updateUI(false);
+      state.rafId = requestAnimationFrame(loop);
+    }
+
+    function toggleRun() {
+      state.running = !state.running;
+      const btn = document.getElementById('btnToggle');
+      if (state.running) {
+        btn.textContent = '⏸ Pause Search';
+        btn.classList.add('running');
+        btn.classList.remove('primary');
+        loop();
+      } else {
+        btn.textContent = '▶ Start Search';
+        btn.classList.remove('running');
+        btn.classList.add('primary');
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        updateUI(true);
+      }
+    }
+
+    // =========================================================
+    // 7. Event Listeners
+    // =========================================================
+    document.getElementById('btnToggle').addEventListener('click', toggleRun);
+    document.getElementById('btnStep').addEventListener('click', () => {
+      if (state.running) toggleRun();
+      runMonteCarloStep(state.budgetPerFrame);
+      updateUI(true);
+    });
+    document.getElementById('btnReset').addEventListener('click', () => {
+      initChains();
+      updateUI(true);
+    });
+
+    document.getElementById('presetSelect').addEventListener('change', e => {
+      document.getElementById('customExprWrap').style.display = e.target.value === 'custom' ? 'block' : 'none';
+      generateTargetCurve();
+      initChains();
+    });
+
+    document.getElementById('btnRegenCurve').addEventListener('click', () => {
+      generateTargetCurve();
+      initChains();
+    });
+
+    document.getElementById('customExpr').addEventListener('change', () => {
+      generateTargetCurve();
+      initChains();
+    });
+
+    document.getElementById('noiseSlider').addEventListener('input', e => {
+      document.getElementById('noiseVal').textContent = parseFloat(e.target.value).toFixed(2);
+      generateTargetCurve();
+      initChains();
+    });
+
+    document.getElementById('termsSlider').addEventListener('input', e => {
+      state.numTerms = parseInt(e.target.value, 10);
+      document.getElementById('termsVal').textContent = `${state.numTerms} terms`;
+      initChains();
+    });
+
+    document.getElementById('maxOrderSlider').addEventListener('input', e => {
+      state.maxOrder = parseInt(e.target.value, 10);
+      document.getElementById('maxOrderVal').textContent = state.maxOrder;
+    });
+
+    document.getElementById('primitivesBox').addEventListener('change', () => {
+      const checked = [...document.querySelectorAll('#primitivesBox input:checked')].map(i => i.value);
+      state.allowedTypes = checked.length ? checked : ['falling'];
+    });
+
+    document.getElementById('algoSelect').addEventListener('change', e => {
+      state.algo = e.target.value;
+    });
+
+    document.getElementById('chainsSlider').addEventListener('input', e => {
+      state.numChains = parseInt(e.target.value, 10);
+      document.getElementById('chainsVal').textContent = state.numChains;
+      initChains();
+    });
+
+    document.getElementById('budgetSlider').addEventListener('input', e => {
+      state.budgetPerFrame = parseInt(e.target.value, 10);
+      document.getElementById('budgetVal').textContent = state.budgetPerFrame;
+    });
+
+    document.getElementById('tempSlider').addEventListener('input', e => {
+      state.tempScale = parseFloat(e.target.value);
+      document.getElementById('tempVal').textContent = state.tempScale.toFixed(2);
+    });
+
+    document.getElementById('btnCopyText').addEventListener('click', () => {
+      const { text } = buildFormulaStrings(state.bestState);
+      navigator.clipboard?.writeText(text);
+    });
+
+    document.getElementById('btnCopyLatex').addEventListener('click', () => {
+      const { latex } = buildFormulaStrings(state.bestState);
+      navigator.clipboard?.writeText(latex);
+    });
+
+    const curveCanvas = document.getElementById('curveCanvas');
+    curveCanvas.addEventListener('mousemove', e => {
+      const rect = curveCanvas.getBoundingClientRect();
+      state.hoverX = e.clientX - rect.left;
+      if (!state.running) drawCurvePlot();
+    });
+    curveCanvas.addEventListener('mouseleave', () => {
+      state.hoverX = null;
+      document.getElementById('curveTooltip').style.display = 'none';
+      if (!state.running) drawCurvePlot();
+    });
+
+    window.addEventListener('resize', () => updateUI(false));
+
+    // Boot
+    generateTargetCurve();
+    initChains();
+  </script>
+</body>
+</html>
